@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>BRR — Personal AI Assistant (Prototype)</title>
+<style>
+  :root{
+    --bg:#0f1724; --panel:#0b1220; --accent:#06b6d4; --muted:#94a3b8;
+    --glass: rgba(255,255,255,0.04);
+  }
+  html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;}
+  body{background:linear-gradient(180deg,#071021 0%, #071827 100%); color:#e6eef6; display:flex; align-items:center; justify-content:center; padding:28px;}
+  .app{width:1100px; max-width:98vw; height:720px; background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border-radius:20px; box-shadow: 0 10px 40px rgba(2,6,23,0.7); display:grid; grid-template-columns: 1fr 380px; overflow:hidden; border:1px solid rgba(255,255,255,0.03);}
+  header{grid-column:1/-1; padding:18px 26px; display:flex; align-items:center; gap:16px; border-bottom:1px solid rgba(255,255,255,0.02);}
+  .logo{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#7c3aed); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:20px; color:#021018; box-shadow:0 6px 18px rgba(6,182,212,0.12);}
+  .title{font-size:18px;font-weight:700;}
+  .subtitle{font-size:12px;color:var(--muted); margin-top:4px;}
+  .left{padding:18px;}
+  .chat{height:520px; overflow:auto; padding:14px; background:linear-gradient(180deg, rgba(255,255,255,0.005), transparent); border-radius:12px; border:1px solid rgba(255,255,255,0.02);}
+  .message{margin:10px 0; display:flex; gap:12px; align-items:flex-end;}
+  .msg-ai{align-self:flex-start;}
+  .avatar{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:700;background:rgba(255,255,255,0.03); color:var(--accent); border:1px solid rgba(255,255,255,0.02);}
+  .bubble{background:var(--glass); padding:12px 14px; border-radius:12px; max-width:78%; line-height:1.4; font-size:14px; color:#eaf6fb;}
+  .bubble.ai{border-left:4px solid var(--accent);}
+  .controls{display:flex; gap:12px; margin-top:12px;}
+  .btn{padding:10px 14px; border-radius:10px; border:2px solid var(--accent); background:transparent; font-weight:600; cursor:pointer; backdrop-filter: blur(6px); transition:transform .12s ease, box-shadow .12s ease;}
+  .btn:active{transform: translateY(2px) scale(.995);}
+  .btn.pulse{animation: pulse 1.6s infinite; box-shadow: 0 6px 26px rgba(6,182,212,0.06);}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(6,182,212,0.06);}70%{box-shadow:0 0 0 12px rgba(6,182,212,0);}100%{box-shadow:0 0 0 0 rgba(6,182,212,0);}}
+  .input-row{display:flex; gap:8px; margin-top:12px;}
+  .text-in{flex:1;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.03); background:transparent; color: #dff7fb; outline:none;}
+  /* Right panel (devices) */
+  .right{padding:18px;border-left:1px solid rgba(255,255,255,0.02); background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent);}
+  .panel{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); padding:14px; border-radius:12px; border:1px solid rgba(255,255,255,0.02);}
+  .device{display:flex; align-items:center; justify-content:space-between; padding:10px; border-radius:10px; margin-bottom:10px; background:rgba(255,255,255,0.01); border:1px solid rgba(255,255,255,0.02);}
+  .chip{font-size:12px;color:var(--muted);}
+  .toggle{padding:8px 12px;border-radius:8px;border:2px solid var(--accent); background:transparent; cursor:pointer; font-weight:700; outline:none;}
+  .status{font-weight:700;}
+  .log{height:240px; overflow:auto; margin-top:10px; padding:10px; border-radius:8px; background:rgba(2,6,23,0.5); font-size:13px; color:var(--muted);}
+  .small{font-size:12px;color:var(--muted);}
+  footer{grid-column:1/-1; padding:12px 22px; display:flex; align-items:center; justify-content:space-between; color:var(--muted); border-top:1px solid rgba(255,255,255,0.02);}
+  .danger{color:#ffb4b4;}
+  .outline-btn{border:2px solid rgba(255,255,255,0.06); padding:8px 12px; border-radius:8px; background:transparent;}
+  .animated-outline{position:relative; overflow:hidden;}
+  .animated-outline:after{content:""; position:absolute; left:-120%; top:0; width:120%; height:100%; background:linear-gradient(90deg, transparent, rgba(255,255,255,0.02), transparent); transform: skewX(-12deg); transition:left .9s ease;}
+  .animated-outline:hover:after{left:0;}
+  /* mobile responsiveness */
+  @media (max-width:1050px){ .app{grid-template-columns:1fr; height:86vh;} .right{order:2;} .left{order:1;} header{flex-wrap:wrap; gap:8px;} }
+</style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="BRR personal AI">
+    <header>
+      <div class="logo">BRR</div>
+      <div>
+        <div class="title">BRR — Voice & Chat AI</div>
+        <div class="subtitle">Apka personal assistant. Bol kar baat kare, chat kare, aur authorized devices ko control kare (demo).</div>
+      </div>
+      <div style="margin-left:auto; display:flex; gap:8px; align-items:center;">
+        <button id="speakBtn" class="btn pulse animated-outline" title="Talk to BRR (speech)">🎙️ Bol ke bolo</button>
+        <button id="connectBtn" class="btn outline-btn animated-outline" title="Connect to local machine/service">🔗 Connect</button>
+      </div>
+    </header>
+
+    <main class="left">
+      <div class="chat panel" id="chatWindow" aria-live="polite"></div>
+
+      <div class="controls">
+        <div style="flex:1;">
+          <div class="input-row">
+            <input id="userInput" class="text-in" placeholder="Type your message to BRR (example: 'Turn on fan')" />
+            <button id="sendBtn" class="btn">Send</button>
+          </div>
+          <div class="small" style="margin-top:8px;">Tip: Try voice (🎙️) or type. To control devices, press <strong>Connect</strong> and enter token.</div>
+        </div>
+
+        <div style="width:220px;">
+          <div class="panel" style="padding:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <div><strong>BRR Status</strong><div class="small">Local demo mode</div></div>
+              <div class="chip" id="brrState">IDLE</div>
+            </div>
+            <div style="margin-top:10px;">
+              <button id="briefBtn" class="btn outline-btn animated-outline" style="width:100%;">Give Brief (voice)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+    <aside class="right">
+      <div class="panel">
+        <div style="display:flex; align-items:center; justify-content:space-between;">
+          <div><strong>Connected Machines</strong><div class="small">Demo devices — secure token required for real hardware</div></div>
+          <div class="chip" id="connChip">Not connected</div>
+        </div>
+
+        <div style="margin-top:12px;">
+          <div class="device">
+            <div>
+              <div style="font-weight:800">Workshop Fan</div>
+              <div class="chip">IoT ID: fan-001</div>
+            </div>
+            <div>
+              <div id="fanState" class="status">OFF</div>
+              <button class="toggle" data-device="fan" id="fanToggle">Toggle</button>
+            </div>
+          </div>
+
+          <div class="device">
+            <div>
+              <div style="font-weight:800">Robotic Arm</div>
+              <div class="chip">IoT ID: arm-01</div>
+            </div>
+            <div>
+              <div id="armState" class="status">STANDBY</div>
+              <button class="toggle" data-device="arm" id="armToggle">Command</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="log" id="logBox" aria-live="polite">
+          <div><strong>Activity log</strong></div>
+        </div>
+
+        <div style="margin-top:10px; display:flex; gap:8px;">
+          <button id="openWsBtn" class="btn outline-btn">Open WebSocket</button>
+          <button id="closeWsBtn" class="btn outline-btn">Close WS</button>
+        </div>
+      </div>
+    </aside>
+
+    <footer>
+      <div class="small">Prototype — Use only with authorized devices. Server-side auth required for real-world control.</div>
+      <div class="small danger">Do not use BRR to control unsafe machinery without safety approvals.</div>
+    </footer>
+  </div>
+
+<script>
+/* ====== BRR Prototype JS ======
+ Features:
+ - Speech recognition (start/stop)
+ - Speech synthesis (BRR speaks responses)
+ - Text chat (simple rule-based + optional server hook)
+ - Simulated device control with token-based guard
+ - WebSocket placeholder for real machine comms
+*/
+
+// UI refs
+const chatWindow = document.getElementById('chatWindow');
+const userInput = document.getElementById('userInput');
+const sendBtn = document.getElementById('sendBtn');
+const speakBtn = document.getElementById('speakBtn');
+const connectBtn = document.getElementById('connectBtn');
+const connChip = document.getElementById('connChip');
+const brrState = document.getElementById('brrState');
+const logBox = document.getElementById('logBox');
+const fanToggle = document.getElementById('fanToggle');
+const armToggle = document.getElementById('armToggle');
+const fanState = document.getElementById('fanState');
+const armState = document.getElementById('armState');
+const openWsBtn = document.getElementById('openWsBtn');
+const closeWsBtn = document.getElementById('closeWsBtn');
+const briefBtn = document.getElementById('briefBtn');
+
+let recognizing = false;
+let recognition = null;
+let ws = null;
+let authorized = false;
+let deviceToken = null;
+
+// Basic message helper
+function addMessage(text, from='ai'){
+  const wrap = document.createElement('div');
+  wrap.className = 'message ' + (from==='user' ? 'msg-user':'msg-ai');
+  wrap.innerHTML = `
+    <div class="avatar">${from==='user' ? 'U' : 'BR'}</div>
+    <div class="bubble ${from==='user' ? '' : 'ai'}">${text}</div>
+  `;
+  chatWindow.appendChild(wrap);
+  chatWindow.scrollTop = chatWindow.scrollHeight;
+}
+
+// Log activity
+function log(text){
+  const p = document.createElement('div');
+  p.textContent = `[${new Date().toLocaleTimeString()}] ${text}`;
+  logBox.appendChild(p);
+  logBox.scrollTop = logBox.scrollHeight;
+}
+
+// Simple BRR "brain" (demo). Replace with server API call for more powerful AI.
+// If you integrate with a cloud LLM, do it on server-side and keep API keys secret.
+async function askBRR(prompt){
+  // Show typing / thinking
+  brrState.textContent = 'THINKING';
+  addMessage('...', 'ai');
+
+  // Simple rule-based responses for demo
+  await new Promise(r => setTimeout(r, 700));
+  const lower = prompt.toLowerCase();
+
+  let reply = "Mujhe samajh nahi aaya — try commands like 'turn on fan' or 'status of arm'.";
+  if(lower.includes('turn on') || lower.includes('switch on') || lower.includes('on')){
+    if(lower.includes('fan')){ reply = "Fan ko on kar raha hoon (simulated)."; simulateDeviceCommand('fan','ON'); }
+    else reply = "Kis device ko on karna hai?";
+  } else if(lower.includes('turn off') || lower.includes('switch off') || lower.includes('off')){
+    if(lower.includes('fan')){ reply = "Fan ko off kar raha hoon (simulated)."; simulateDeviceCommand('fan','OFF'); }
+    else reply = "Kis device ko off karna hai?";
+  } else if(lower.includes('status')){
+    reply = `Fan: ${fanState.textContent}. Arm: ${armState.textContent}.`;
+  } else if(lower.includes('hello') || lower.includes('hi') || lower.includes('namaste')){
+    reply = "Namaste — main BRR hoon. Aap kaise madad chahte hain?";
+  } else if(lower.includes('connect') || lower.includes('link')){
+    reply = "Connect button dabayiye, phir token daal kar authorized kijiye.";
+  } else {
+    // default simulated assistant reply
+    reply = "Main ek demo assistant hoon. Advanced responses ke liye server-side LLM integrate karein. (Example: 'Turn on fan')";
+  }
+
+  // replace last AI '...' message with reply
+  const lastBubble = chatWindow.querySelector('.bubble.ai:last-of-type');
+  if(lastBubble) lastBubble.textContent = reply;
+  brrState.textContent = 'IDLE';
+  speak(reply);
+  log(`BRR replied: ${reply}`);
+  return reply;
+}
+
+// Simulated device command with safety checks
+function simulateDeviceCommand(device, action){
+  if(!authorized){
+    addMessage("Device command blocked — authorize first using Connect.", 'ai');
+    log(`Blocked command for ${device}: ${action} (unauthorized)`);
+    return;
+  }
+  log(`Sending ${action} to ${device} (token=${deviceToken ? 'present':'absent'})`);
+  if(device==='fan'){
+    fanState.textContent = (action==='OFF' ? 'OFF' : 'ON');
+  } else if(device==='arm'){
+    armState.textContent = action==='OFF' ? 'STANDBY' : action;
+  }
+  // If websocket open, send event (real integration would have auth & ack)
+  if(ws && ws.readyState === WebSocket.OPEN){
+    ws.send(JSON.stringify({cmd:'device_cmd', device, action, token: deviceToken}));
+  } else {
+    // simulated local feedback
+    log(`(simulated) ${device} now ${device==='fan' ? fanState.textContent : armState.textContent}`);
+  }
+}
+
+// Speech synthesis
+function speak(text){
+  if(!('speechSynthesis' in window)) return;
+  const ut = new SpeechSynthesisUtterance(text);
+  ut.lang = 'en-US'; // you can set to 'hi-IN' if voice supports Hindi
+  // adjust voice selection if needed
+  const voices = speechSynthesis.getVoices();
+  if(voices.length) ut.voice = voices.find(v => v.lang.startsWith('en')) || voices[0];
+  speechSynthesis.cancel(); // stop any previous
+  speechSynthesis.speak(ut);
+}
+
+// Speech recognition (browser)
+function initRecognition(){
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SpeechRecognition) {
+    speakBtn.disabled = true;
+    speakBtn.textContent = 'Speech N/A';
+    return;
+  }
+  recognition = new SpeechRecognition();
+  recognition.lang = 'en-US'; // change to 'hi-IN' if you want Hindi recognition and browser supports it
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+
+  recognition.onstart = () => { recognizing = true; speakBtn.classList.remove('pulse'); speakBtn.textContent = 'Listening...'; };
+  recognition.onend = () => { recognizing = false; speakBtn.classList.add('pulse'); speakBtn.textContent = '🎙️ Bol ke bolo'; };
+  recognition.onerror = (e) => { console.error(e); addMessage('Speech recognition error: ' + e.error, 'ai'); };
+
+  recognition.onresult = (ev) => {
+    const spoken = ev.results[0][0].transcript;
+    addMessage(spoken, 'user');
+    askBRR(spoken);
+  };
+}
+
+speakBtn.addEventListener('click', ()=>{
+  if(!recognition) { initRecognition(); if(!recognition) return; }
+  if(recognizing){ recognition.stop(); return; }
+  recognition.start();
+});
+
+// Send / input
+sendBtn.addEventListener('click', () => {
+  const text = userInput.value.trim();
+  if(!text) return;
+  addMessage(text, 'user');
+  userInput.value = '';
+  askBRR(text);
+});
+userInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter') sendBtn.click(); });
+
+// Connect (authorize) flow — prompt for token (demo)
+connectBtn.addEventListener('click', async ()=>{
+  const token = prompt("Enter BRR device token (demo):\n(Use 'demo-token' to authorize demo)", "");
+  if(!token) return;
+  // simple demo validation
+  if(token === 'demo-token'){
+    authorized = true;
+    deviceToken = token;
+    connChip.textContent = 'Authorized';
+    connChip.style.color = '#a7f3d0';
+    log('Authorized with demo token.');
+    addMessage('Authorization successful. You can now send commands to authorized devices.', 'ai');
+  } else {
+    alert('Invalid token (demo). For real deployment, use server-side auth.');
+    log('Authorization failed attempt.');
+  }
+});
+
+// Device buttons
+fanToggle.addEventListener('click', ()=> {
+  const newState = fanState.textContent === 'OFF' ? 'ON' : 'OFF';
+  addMessage(`Please ${newState==='ON' ? 'turn on' : 'turn off'} the fan`, 'user');
+  askBRR(`${newState === 'ON' ? 'turn on fan' : 'turn off fan'}`);
+});
+armToggle.addEventListener('click', ()=> {
+  const cmd = prompt("Command for Robotic Arm (example: 'start', 'calibrate', 'stop')", "start");
+  if(!cmd) return;
+  addMessage(`Robot arm: ${cmd}`, 'user');
+  simulateDeviceCommand('arm', cmd.toUpperCase());
+  addMessage(`Executed '${cmd}' on Robotic Arm (simulated)`, 'ai');
+});
+
+// WebSocket demo (connect to local server if present)
+openWsBtn.addEventListener('click', ()=> {
+  if(ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)){
+    alert('WebSocket already open or connecting.');
+    return;
+  }
+  try {
+    // Placeholder URL — replace with your secure ws(s) endpoint with auth
+    ws = new WebSocket('ws://localhost:8080');
+    ws.onopen = () => { log('WebSocket opened (localhost:8080)'); };
+    ws.onmessage = (ev) => { log('WS msg: ' + ev.data); };
+    ws.onclose = () => { log('WebSocket closed'); };
+    ws.onerror = (ev) => { log('WebSocket error'); };
+    connChip.textContent = 'WS Connected?';
+  } catch(e){
+    log('Failed to open WebSocket: ' + e.message);
+  }
+});
+closeWsBtn.addEventListener('click', ()=> {
+  if(ws) { ws.close(); ws = null; log('WebSocket closed by user'); connChip.textContent = 'Not connected'; }
+});
+
+// Short "brief me" voice demo
+briefBtn.addEventListener('click', ()=> {
+  const summary = "BRR says: Systems nominal. Fan is " + fanState.textContent + ". Robotic arm status: " + armState.textContent + ". All clear.";
+  addMessage(summary, 'ai');
+  speak(summary);
+});
+
+// Initialize
+addMessage("Hello! I am BRR — a demo voice+chat assistant. Authorize to control demo devices. For real-world powerful AI, integrate server-side LLM (keeps keys safe).", 'ai');
+initRecognition();
+
+</script>
+</body>
+</html>
